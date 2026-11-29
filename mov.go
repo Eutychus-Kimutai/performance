@@ -7,6 +7,7 @@ import (
 
 func movImmediateReg(opcode byte, str []byte, i int, outputFile *os.File, mod byte) int {
 	regmap := []string{}
+	cycles.charge("MOV", opReg, opImm, 3, 0)
 	if opcode >= 0xb8 {
 		regmap = regW1
 	} else {

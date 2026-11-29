@@ -16,6 +16,9 @@ func write(outputFile *os.File, content string, args ...any) {
 		return
 	}
 	line := fmt.Sprintf(content, args...)
+	if cycles.enabled && cycles.last > 0 {
+		line += fmt.Sprintf(" ; %d cycles", cycles.last)
+	}
 	log.Print(line)
 	outputFile.WriteString(line + "\n")
 }
@@ -46,6 +49,19 @@ func readImm(str []byte, off, size int) int16 {
 func regMemInstruction(spec instructionSpec, opcode byte, str []byte, i int, outputFile *os.File, reg, rm, d, mod byte) int {
 	n := 1 + modrmsize(mod, rm)
 	regmap := regMapFor(opcode & 0x01)
+	dest := operandKind(0)
+	src := operandKind(0)
+	if mod == 0x03 {
+		dest = opReg
+		src = opReg
+	} else if d == 0 {
+		dest = opMem
+		src = opReg
+	} else {
+		dest = opReg
+		src = opMem
+	}
+	cycles.charge(spec.name, dest, src, mod, rm)
 
 	switch mod {
 	case 0x03:
@@ -114,6 +130,17 @@ func immRegMemInstruction(spec instructionSpec, opcode byte, str []byte, i int, 
 		immStr = int16(int8(str[immOffset]))
 	}
 	value := immStr
+	dest := operandKind(0)
+	src := operandKind(0)
+
+	if mod == 0x03 {
+		dest = opReg
+	} else {
+		dest = opMem
+	}
+	src = opImm
+
+	cycles.charge(spec.name, dest, src, mod, rm)
 
 	switch mod {
 	case 0x03:
@@ -156,6 +183,7 @@ func immRegInstruction(spec instructionSpec, opcode byte, str []byte, i int, out
 	var value int16
 	immLength := immediateSize(opcode)
 
+	cycles.charge(spec.name, opReg, opImm, mod, rm)
 	if immLength == 2 {
 		value = int16(str[i+1]) | int16(str[i+2])<<8
 	} else {

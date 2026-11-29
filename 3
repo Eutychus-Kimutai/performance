@@ -1,0 +1,76 @@
+package main
+
+import (
+	"log"
+)
+
+type cycleCtx struct {
+	enabled bool
+	total   int
+	last    int
+}
+
+type operandKind struct {
+	opReg string
+	opMem string
+	opImm string
+}
+
+type opPair struct {
+	dest string
+	src  string
+}
+
+var cycleTableMov = map[opPair]int{
+	{"reg", "reg"}: 2,
+	{"reg", "mem"}: 8,
+	{"mem", "reg"}: 9,
+	{"mem", "imm"}: 10,
+	{"reg", "imm"}: 4,
+}
+
+var cycleTableAddCmpSub = map[opPair]int{
+	{"reg", "reg"}: 3,
+	{"reg", "mem"}: 9,
+	{"mem", "reg"}: 16,
+	{"reg", "imm"}: 4,
+	{"mem", "imm"}: 17,
+}
+
+func (c *cycleCtx) charge(spec string, dest, src string, mod, rm byte) {
+	log.Printf("Charging cycles for %s with dest: %s, src: %s, mod: %d, rm: %d", spec, dest, src, mod, rm)
+}
+
+func effectiveAddressCycles(mod, rm byte) int {
+	// Calculate the effective address cycles based on mod and rm values
+	if mod == 0x03 {
+		// Register addressing mode, no additional cycles
+		return 0
+	} else if mod == 0x00 && rm == 0x06 {
+		// Direct memory access
+		return 6
+	} else if mod == 0x00 {
+		if rm == 0x00 || rm == 0x03 {
+			// memory access with no displacement
+			return 7
+		} else if rm == 0x01 || rm == 0x02 {
+			// Memory access with no displacement
+			return 8
+		} else if rm == 0x04 || rm == 0x05 || rm == 0x07 {
+			// Memory access with no displacement
+			return 5
+		}
+	} else if mod == 0x01 || mod == 0x02 {
+		if rm == 0x00 || rm == 0x03 {
+			// Memory access with 8-bit or 16-bit displacement
+			return 11
+		} else if rm == 0x01 || rm == 0x02 {
+			// Memory access with 8-bit or 16-bit displacement
+			return 12
+		} else if rm == 0x04 || rm == 0x05 || rm == 0x06 || rm == 0x07 {
+			// Memory access with 8-bit or 16-bit displacement
+			return 9
+		}
+	}
+	return 0
+}

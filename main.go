@@ -8,6 +8,7 @@ import (
 	"strconv"
 )
 
+// var cycles = cycleCtx()
 var regArr = []regObj{}
 var registerState = ""
 var emit = true
@@ -53,4 +54,5 @@ func main() {
 	log.Print(regArr)
 	log.Printf("Register state:\n%s", registerState)
 	log.Printf("ip: [%d]", ip)
+	log.Printf("Estimated cycles: %d", cycles.total)
 }

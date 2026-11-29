@@ -9,26 +9,8 @@ var regW1 = []string{"AX", "CX", "DX", "BX", "SP", "BP", "SI", "DI"}
 
 var regW0 = []string{"AL", "CL", "DL", "BL", "AH", "CH", "DH", "BH"}
 var regEA = []string{"BX+SI", "BX+DI", "BP+SI", "BP+DI", "SI", "DI", "BP", "BX"}
-var regEAMod01 = []string{
-	"BX+SI",
-	"BX+DI",
-	"BP+SI",
-	"BP+DI",
-	"SI",
-	"DI",
-	"BP",
-	"BX",
-}
-var regEAMod10 = []string{
-	"BX+SI",
-	"BX+DI",
-	"BP+SI",
-	"BP+DI",
-	"SI",
-	"DI",
-	"BP",
-	"BX",
-}
+var regEAMod01 = []string{"BX+SI", "BX+DI", "BP+SI", "BP+DI", "SI", "DI", "BP", "BX"}
+var regEAMod10 = []string{"BX+SI", "BX+DI", "BP+SI", "BP+DI", "SI", "DI", "BP", "BX"}
 
 type regObj struct {
 	Reg string
@@ -67,6 +49,7 @@ func immediateSize(opcode byte) int {
 const maxSteps = 1000
 
 func runLoop(str []byte, outputFile *os.File, doSimulation bool) {
+	cycles.enabled = !doSimulation
 	emit = !doSimulation
 	simulate = doSimulation
 	var steps int
@@ -92,6 +75,7 @@ func runLoop(str []byte, outputFile *os.File, doSimulation bool) {
 			break
 		}
 
+		cycles.last = 0
 		modrm := str[i+1]
 		mod := (modrm & 0xC0) >> 6
 		reg := (modrm & 0x38) >> 3
@@ -140,12 +124,14 @@ func runLoop(str []byte, outputFile *os.File, doSimulation bool) {
 			}
 			i += immRegMemInstruction(spec, opcode, str, i, outputFile, reg, rm, d, mod, regmap)
 		case opcode >= 0x28 && opcode <= 0x2B:
+			cycles.last = 0
 			if !endByteGuard(i, str) {
 				i++
 				break
 			}
 			i += regMemInstruction(instructionSpec{name: "SUB", dirAccess: true}, opcode, str, i, outputFile, reg, rm, d, mod)
 		case opcode >= 0x2c && opcode <= 0x2d:
+			cycles.last = 0
 			immediateSize := immediateSize(opcode)
 			if i+immediateSize >= len(str) {
 				fmt.Printf("Reached end of bytecode, no more bytes to read for ModR/M byte")
@@ -154,6 +140,7 @@ func runLoop(str []byte, outputFile *os.File, doSimulation bool) {
 			}
 			i += immRegInstruction(instructionSpec{name: "SUB", dirAccess: true}, opcode, str, i, outputFile, reg, rm, d, mod, regmap)
 		case opcode == 0x04 || opcode == 0x05:
+			cycles.last = 0
 			immediateSize := immediateSize(opcode)
 			if i+immediateSize >= len(str) {
 				fmt.Printf("Reached end of bytecode, no more bytes to read for ModR/M byte")
@@ -164,12 +151,14 @@ func runLoop(str []byte, outputFile *os.File, doSimulation bool) {
 			i += immRegInstruction(instructionSpec{name: "ADD", dirAccess: true}, opcode, str, i, outputFile, reg, rm, d, mod, regmap)
 		// Handle CMP instructions
 		case opcode >= 0x38 && opcode <= 0x3B:
+			cycles.last = 0
 			if !endByteGuard(i, str) {
 				i++
 				break
 			}
 			i += regMemInstruction(instructionSpec{name: "CMP", dirAccess: true}, opcode, str, i, outputFile, reg, rm, d, mod)
 		case opcode == 0x3C || opcode == 0x3D:
+			cycles.last = 0
 			immediateSize := immediateSize(opcode)
 			if i+immediateSize >= len(str) {
 				fmt.Printf("Reached end of bytecode, no more bytes to read for ModR/M byte")
@@ -178,6 +167,7 @@ func runLoop(str []byte, outputFile *os.File, doSimulation bool) {
 			}
 			i += immRegInstruction(instructionSpec{name: "CMP", dirAccess: true}, opcode, str, i, outputFile, reg, rm, d, mod, regmap)
 		case (opcode >= 0x70 && opcode <= 0x7F) || (opcode >= 0xE0 && opcode <= 0xE3):
+			cycles.last = 0
 			if i+1 >= len(str) {
 				fmt.Printf("Reached end of bytecode, no more bytes to read for jump displacement")
 				i++
